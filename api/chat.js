@@ -7,7 +7,7 @@ module.exports = async (req, res) => {
 
   if (!key) {
     return res.status(500).json({
-      error: "Missing GEMINI_API_KEY in Vercel."
+      error: "AI key is missing from Vercel."
     });
   }
 
@@ -20,7 +20,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    const parts = [{ text: message }];
+    const parts = [{ text: message.slice(0, 10000) }];
 
     if (image) {
       const match = image.match(
@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
 
       if (!match || image.length > 5000000) {
         return res.status(400).json({
-          error: "Invalid screenshot."
+          error: "Invalid or oversized screenshot."
         });
       }
 
@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: "You are Calculator Buddy AI. Be friendly and helpful. Explain screenshots clearly."
+              text: "You are Calculator Buddy, a friendly AI study assistant. Give accurate, direct answers in 1 to 4 sentences. Explain screenshots clearly. Show short steps for math problems. Be helpful and easy to understand."
             }]
           },
           contents: [{
@@ -60,7 +60,11 @@ module.exports = async (req, res) => {
             parts
           }],
           generationConfig: {
-            maxOutputTokens: 800
+            maxOutputTokens: 250,
+            temperature: 0.4,
+            thinkingConfig: {
+              thinkingLevel: "LOW"
+            }
           }
         })
       }
@@ -71,12 +75,12 @@ module.exports = async (req, res) => {
     if (!response.ok) {
       console.error("Gemini error:", data);
       return res.status(502).json({
-        error: data.error?.message || "Gemini request failed."
+        error: data.error?.message || "AI connection failed."
       });
     }
 
     const reply = data.candidates?.[0]?.content?.parts
-      ?.map(p => p.text || "")
+      ?.map(part => part.text || "")
       .join("");
 
     return res.status(200).json({
@@ -84,9 +88,10 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Server error:", error);
+
     return res.status(500).json({
-      error: "Server error: " + error.message
+      error: "Something went wrong connecting to Calculator Buddy."
     });
   }
 };
