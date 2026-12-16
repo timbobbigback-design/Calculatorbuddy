@@ -7,7 +7,7 @@ module.exports = async (req, res) => {
 
   if (!key) {
     return res.status(500).json({
-      error: "AI key is not configured on Vercel."
+      error: "Missing GEMINI_API_KEY in Vercel."
     });
   }
 
@@ -22,20 +22,20 @@ module.exports = async (req, res) => {
 
     const parts = [{ text: message }];
 
-    if (image && typeof image === "string") {
+    if (image) {
       const match = image.match(
         /^data:image\/(jpeg|png|webp);base64,(.+)$/
       );
 
-      if (!match || image.length > 5_000_000) {
+      if (!match || image.length > 5000000) {
         return res.status(400).json({
-          error: "Invalid or oversized screenshot."
+          error: "Invalid screenshot."
         });
       }
 
       parts.push({
-        inline_data: {
-          mime_type: "image/" + match[1],
+        inlineData: {
+          mimeType: "image/" + match[1],
           data: match[2]
         }
       });
@@ -50,12 +50,15 @@ module.exports = async (req, res) => {
           "x-goog-api-key": key
         },
         body: JSON.stringify({
-          contents: [{ parts }],
-          system_instruction: {
+          systemInstruction: {
             parts: [{
-              text: "You are Calculator Buddy AI. Be friendly, helpful, and explain what you see in screenshots. Help users understand their work."
+              text: "You are Calculator Buddy AI. Be friendly and helpful. Explain screenshots clearly."
             }]
           },
+          contents: [{
+            role: "user",
+            parts
+          }],
           generationConfig: {
             maxOutputTokens: 800
           }
@@ -66,20 +69,24 @@ module.exports = async (req, res) => {
     const data = await response.json();
 
     if (!response.ok) {
+      console.error("Gemini error:", data);
       return res.status(502).json({
-        error: data.error?.message || "AI request failed."
+        error: data.error?.message || "Gemini request failed."
       });
     }
 
     const reply = data.candidates?.[0]?.content?.parts
       ?.map(p => p.text || "")
-      .join("") || "I couldn't generate an answer.";
+      .join("");
 
-    return res.status(200).json({ reply });
+    return res.status(200).json({
+      reply: reply || "I couldn't generate an answer."
+    });
 
   } catch (error) {
+    console.error(error);
     return res.status(500).json({
-      error: "Something went wrong connecting to AI."
+      error: "Server error: " + error.message
     });
   }
 };
